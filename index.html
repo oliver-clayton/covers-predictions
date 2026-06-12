@@ -221,7 +221,7 @@
       });
       const line = pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
       const area = line+` L ${pts[pts.length-1][0].toFixed(1)} ${H} L ${pts[0][0].toFixed(1)} ${H} Z`;
-      const color = up ? '#FD5000' : '#8A98A6';
+      const color = up ? '#23BF57' : '#EE1C24';
       const gid = useMemo(()=> 'sg'+Math.random().toString(36).slice(2,8), []);
       return (
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={className} aria-hidden="true">
