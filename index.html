@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Covers · Predictions Market</title>
+
+  <!-- Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind (Play CDN — prototype only) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand:    '#FD5000',
+            'brand-dark': '#E04600',
+            'brand-50':   '#FFEDE3',
+            ink:      '#15202B',
+            'ink-soft':   '#41505C',
+            mute:     '#5C6B7A',
+            mist:     '#EEF1F4',
+            line:     '#E2E7EE',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+          },
+          boxShadow: {
+            card:  '0 1px 2px rgba(21,32,43,0.04), 0 1px 3px rgba(21,32,43,0.06)',
+            lift:  '0 16px 34px -14px rgba(21,32,43,0.30)',
+            nav:   '0 1px 0 rgba(255,255,255,0.04)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- React + Babel (prototype runtime) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+
+  <style>
+    html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+    body { background: #EEF1F4; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .rise { animation: rise .45s cubic-bezier(.22,.61,.36,1) both; }
+    @keyframes shimmer { 100% { transform: translateX(100%); } }
+    .shimmer::after {
+      content:''; position:absolute; inset:0; transform:translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes pingdot { 0% { box-shadow:0 0 0 0 rgba(253,80,0,.5);} 70%{box-shadow:0 0 0 6px rgba(253,80,0,0);} 100%{box-shadow:0 0 0 0 rgba(253,80,0,0);} }
+    .livedot { animation: pingdot 1.8s infinite; }
+    select { background-image:none; }
+  </style>
+</head>
+<body class="font-sans text-ink">
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    /* ---------------------------------------------------------------- icons */
+    const I = (path, extra) => (props) => (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+           strokeLinecap="round" strokeLinejoin="round" {...props}>{path}{extra}</svg>
+    );
+    const Search   = I(<><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></>);
+    const Bell     = I(<><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></>);
+    const Chevron  = I(<path d="m6 9 6 6 6-6"/>);
+    const Flame    = I(<path d="M12 2s4 3.5 4 8a4 4 0 0 1-8 0c0-1 .4-2 1-2.6C8 9 7 11 7 13a5 5 0 0 0 10 0c0-4.5-5-11-5-11Z"/>);
+    const Users    = I(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13A4 4 0 0 1 16 11"/></>);
+    const Activity = I(<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>);
+    const ArrowUp  = I(<><path d="m6 15 6-6 6 6"/></>);
+    const ArrowDn  = I(<><path d="m6 9 6 6 6-6"/></>);
+    const Refresh  = I(<><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></>);
+    const Inbox    = I(<><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></>);
+    const Alert    = I(<><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></>);
+    const Menu     = I(<><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></>);
+    const X        = I(<><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>);
+    const Bolt     = I(<path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/>);
+    const Clock    = I(<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>);
+
+    /* ---------------------------------------------------------------- data */
+    const TEAMS = {
+      KC:  { abbr:'KC',  name:'Chiefs',     color:'#E31837' },
+      DET: { abbr:'DET', name:'Lions',      color:'#0076B6' },
+      DAL: { abbr:'DAL', name:'Cowboys',    color:'#013594' },
+      SF:  { abbr:'SF',  name:'49ers',      color:'#AA0000' },
+      CHI: { abbr:'CHI', name:'Bears',      color:'#0B162A' },
+      BAL: { abbr:'BAL', name:'Ravens',     color:'#241773' },
+      BUF: { abbr:'BUF', name:'Bills',      color:'#00338D' },
+      WAS: { abbr:'WAS', name:'Commanders', color:'#5A1414' },
+      PHI: { abbr:'PHI', name:'Eagles',     color:'#004C54' },
+      CIN: { abbr:'CIN', name:'Bengals',    color:'#FB4F14' },
+      GB:  { abbr:'GB',  name:'Packers',    color:'#203731' },
+      MIN: { abbr:'MIN', name:'Vikings',    color:'#4F2683' },
+      NFL: { abbr:'NFL', name:'League',     color:'#15202B' },
+    };
+    const day = 86400000;
+    const MARKETS = [
+      { id:1, cat:'Futures', league:'NFL', teams:['KC'],  q:'Kansas City Chiefs to win Super Bowl LXI',          yes:19, chg: 2.4, vol:4_230_000, traders:12400, closes:'Feb 8, 2027', closeIn:243, age:2,  hot:true,
+        spark:[14,15,15,16,15,17,16,18,17,19,18,19] },
+      { id:2, cat:'Division',    league:'NFL', teams:['DET'], q:'Detroit Lions to win the NFC North',                 yes:43, chg: 3.8, vol:1_640_000, traders:6100,  closes:'Jan 4, 2027',  closeIn:208, age:1,  hot:true,
+        spark:[33,34,36,35,37,38,40,39,41,42,42,43] },
+      { id:3, cat:'Awards',      league:'NFL', teams:['KC'],  q:'Patrick Mahomes to win 2026 NFL MVP',                yes:17, chg: 1.1, vol:2_120_000, traders:8200,  closes:'Feb 5, 2027',  closeIn:240, age:3,
+        spark:[15,15,16,16,15,16,17,16,17,17,16,17] },
+      { id:4, cat:'Playoffs',    league:'NFL', teams:['DAL'], q:'Dallas Cowboys to make the 2026 playoffs',           yes:52, chg:-2.1, vol:1_910_000, traders:7400,  closes:'Jan 4, 2027',  closeIn:208, age:1,
+        spark:[58,57,56,55,56,54,55,53,54,53,52,52] },
+      { id:5, cat:'Player Props',league:'NFL', teams:['CHI'], q:'Caleb Williams to throw 30+ TD passes in 2026',      yes:36, chg: 4.5, vol:1_180_000, traders:5200,  closes:'Jan 4, 2027',  closeIn:208, age:4,  hot:true,
+        spark:[27,28,29,30,31,30,32,33,34,35,35,36] },
+      { id:6, cat:'Futures',     league:'NFL', teams:['SF'],  q:'San Francisco 49ers to win the NFC Championship',    yes:21, chg: 0.6, vol:980_000,   traders:3900,  closes:'Jan 25, 2027', closeIn:229, age:5,
+        spark:[20,21,20,21,22,21,20,21,22,21,21,21] },
+      { id:7, cat:'Division',    league:'NFL', teams:['BAL'], q:'Baltimore Ravens to win the AFC North',              yes:46, chg:-1.3, vol:1_410_000, traders:5800,  closes:'Jan 4, 2027',  closeIn:208, age:2,
+        spark:[50,49,49,48,47,48,47,46,47,46,46,46] },
+      { id:8, cat:'Awards',      league:'NFL', teams:['WAS'], q:'Jayden Daniels to win 2026 Offensive Player of Year',yes:12, chg: 1.9, vol:720_000,   traders:3100,  closes:'Feb 5, 2027',  closeIn:240, age:6,
+        spark:[8,9,9,10,10,11,10,11,12,11,12,12] },
+      { id:9, cat:'Playoffs',    league:'NFL', teams:['BUF'], q:'Buffalo Bills to reach Super Bowl LXI',              yes:23, chg: 2.0, vol:1_120_000, traders:4600,  closes:'Jan 25, 2027', closeIn:229, age:3,
+        spark:[19,20,20,21,20,22,21,22,23,22,23,23] },
+      { id:10,cat:'Futures',     league:'NFL', teams:['NFL'], q:'Any team to finish the 2026 regular season undefeated',yes:5, chg: 0.3, vol:640_000,   traders:2700,  closes:'Jan 4, 2027',  closeIn:208, age:7,
+        spark:[5,5,6,5,5,4,5,5,6,5,5,5] },
+      { id:11,cat:'Player Props',league:'NFL', teams:['PHI'], q:'Saquon Barkley to rush for 1,800+ yards in 2026',    yes:28, chg:-0.8, vol:860_000,   traders:3600,  closes:'Jan 4, 2027',  closeIn:208, age:4,
+        spark:[31,30,30,29,30,29,28,29,28,29,28,28] },
+      { id:12,cat:'Division',    league:'NFL', teams:['PHI'], q:'Philadelphia Eagles to win the NFC East',            yes:39, chg: 1.4, vol:1_050_000, traders:4300,  closes:'Jan 4, 2027',  closeIn:208, age:5,
+        spark:[35,36,36,37,36,38,37,38,39,38,39,39] },
+    ];
+
+    // Upcoming head-to-head games: two teams, last-5 form, moneyline win prices (sum to 100¢)
+    const MATCHUPS = [
+      { id:'g1', league:'NFL', tv:'CBS',   when:'Sun 4:25 PM', vol:1_280_000, traders:5400,
+        away:{ code:'KC',  rec:'2-0', price:47, form:['W','W','L','W','W'] },
+        home:{ code:'BUF', rec:'2-0', price:53, form:['W','L','W','W','W'] } },
+      { id:'g2', league:'NFL', tv:'NBC',   when:'Sun 8:20 PM', vol:1_450_000, traders:6200,
+        away:{ code:'DAL', rec:'1-1', price:41, form:['L','W','W','L','W'] },
+        home:{ code:'PHI', rec:'2-0', price:59, form:['W','W','W','L','W'] } },
+      { id:'g3', league:'NFL', tv:'FOX',   when:'Sun 1:00 PM', vol:980_000,   traders:4100,
+        away:{ code:'DET', rec:'2-0', price:55, form:['W','W','W','W','L'] },
+        home:{ code:'GB',  rec:'1-1', price:45, form:['W','L','W','L','W'] } },
+      { id:'g4', league:'NFL', tv:'FOX',   when:'Sun 1:00 PM', vol:1_120_000, traders:4700,
+        away:{ code:'SF',  rec:'2-0', price:62, form:['W','L','W','W','W'] },
+        home:{ code:'MIN', rec:'1-1', price:38, form:['L','W','L','W','L'] } },
+      { id:'g5', league:'NFL', tv:'Prime', when:'Thu 8:15 PM', vol:1_060_000, traders:4300,
+        away:{ code:'BAL', rec:'2-0', price:58, form:['W','W','L','W','W'] },
+        home:{ code:'CIN', rec:'1-1', price:42, form:['L','L','W','W','L'] } },
+      { id:'g6', league:'NFL', tv:'ESPN',  when:'Mon 8:15 PM', vol:760_000,   traders:3100,
+        away:{ code:'WAS', rec:'2-0', price:51, form:['W','L','W','W','W'] },
+        home:{ code:'CHI', rec:'1-1', price:49, form:['L','W','L','W','W'] } },
+    ];
+
+    const LEAGUES = ['All sports','NFL','NBA','MLB','NHL','NCAAF','Soccer'];
+    const CATS = ['All','Futures','Awards','Division','Player Props','Playoffs'];
+    const SORTS = ['Trending','Top volume','Closing soon','Newest'];
+    // shared 3-column template: team · last-5 form · win price (keeps header labels + rows aligned)
+    const MATCH_GRID = 'grid grid-cols-[minmax(0,1fr)_112px_52px] items-center gap-2';
+
+    /* ---------------------------------------------------------------- format */
+    const money = (n) => n >= 1e6 ? '$'+(n/1e6).toFixed(1)+'M' : n >= 1e3 ? '$'+Math.round(n/1e3)+'K' : '$'+n;
+    const compact = (n) => n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,'')+'k' : ''+n;
+
+    /* ---------------------------------------------------------------- atoms */
+    function TeamBadge({ code, size=28, ring=false }) {
+      const t = TEAMS[code] || TEAMS.NFL;
+      return (
+        <span className={'inline-flex items-center justify-center rounded-full text-white font-extrabold shrink-0 '+(ring?'ring-2 ring-white':'')}
+              style={{ width:size, height:size, background:t.color, fontSize:Math.round(size*0.34), letterSpacing:'-0.02em' }}>
+          {t.abbr}
+        </span>
+      );
+    }
+
+    function Tag({ children }) {
+      return <span className="inline-flex items-center rounded-md bg-mist px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{children}</span>;
+    }
+
+    function Trend({ pct, className='' }) {
+      const up = pct >= 0;
+      const Arrow = up ? ArrowUp : ArrowDn;
+      return (
+        <span className={'inline-flex items-center gap-0.5 text-xs font-bold tabular-nums '+(up?'text-brand':'text-mute')+' '+className}>
+          <Arrow className="w-3.5 h-3.5" />{Math.abs(pct).toFixed(1)}%
+        </span>
+      );
+    }
+
+    function Sparkline({ data, up, className='' }) {
+      const W=120, H=36, P=3;
+      const min=Math.min(...data), max=Math.max(...data), range=(max-min)||1;
+      const pts = data.map((v,i)=>{
+        const x = P + (i/(data.length-1))*(W-2*P);
+        const y = (H-P) - ((v-min)/range)*(H-2*P);
+        return [x,y];
+      });
+      const line = pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+      const area = line+` L ${pts[pts.length-1][0].toFixed(1)} ${H} L ${pts[0][0].toFixed(1)} ${H} Z`;
+      const color = up ? '#FD5000' : '#8A98A6';
+      const gid = useMemo(()=> 'sg'+Math.random().toString(36).slice(2,8), []);
+      return (
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={className} aria-hidden="true">
+          <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.20"/>
+            <stop offset="100%" stopColor={color} stopOpacity="0"/>
+          </linearGradient></defs>
+          <path d={area} fill={`url(#${gid})`} />
+          <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+        </svg>
+      );
+    }
+
+    function ProbBar({ yes, animate=true }) {
+      return (
+        <div>
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-medium text-ink-soft">Yes <b className="tabular-nums text-ink">{yes}¢</b></span>
+            <span className="font-medium text-mute">No <b className="tabular-nums text-ink-soft">{100-yes}¢</b></span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-mist">
+            <div className={'h-full rounded-full bg-brand '+(animate?'transition-[width] duration-700 ease-out':'')} style={{ width: yes+'%' }} />
+          </div>
+        </div>
+      );
+    }
+
+    function YesNo({ yes, size='base' }) {
+      const pad = size==='lg' ? 'py-3 text-[15px]' : 'py-2 text-sm';
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <button className={'rounded-lg bg-brand-50 font-bold text-brand transition-colors duration-150 hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 '+pad}>
+            Yes <span className="tabular-nums">{yes}¢</span>
+          </button>
+          <button className={'rounded-lg bg-mist font-bold text-ink transition-colors duration-150 hover:bg-ink hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 '+pad}>
+            No <span className="tabular-nums">{100-yes}¢</span>
+          </button>
+        </div>
+      );
+    }
+
+    function MetaRow({ m }) {
+      return (
+        <div className="flex items-center justify-between text-xs text-mute">
+          <span className="inline-flex items-center gap-1"><Activity className="w-3.5 h-3.5 text-ink-soft"/><b className="font-semibold text-ink-soft tabular-nums">{money(m.vol)}</b> vol</span>
+          <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5"/><span className="tabular-nums">{compact(m.traders)}</span></span>
+          <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5"/>{m.closes}</span>
+        </div>
+      );
+    }
+
+    function FormDots({ form }) {
+      const swatch = { W:'bg-ink text-white', L:'bg-mist text-mute', T:'border border-line bg-white text-ink-soft' };
+      const label  = { W:'Win', L:'Loss', T:'Tie' };
+      const last = form.length - 1;
+      return (
+        <div className="flex items-center gap-1"
+             aria-label={'Last 5, oldest to most recent: '+form.join(', ')+'. Most recent: '+(label[form[last]]||form[last])+'.'}>
+          {form.map((r,idx)=>{
+            const latest = idx===last;
+            return (
+              <span key={idx} title={(label[r]||r)+(latest?' · most recent':'')}
+                className={'relative flex h-[18px] w-[18px] items-center justify-center rounded-md text-[10px] font-extrabold '+(swatch[r]||swatch.T)}>
+                {r}
+                {latest && <span className="absolute inset-x-1 -bottom-1 h-0.5 rounded-full bg-brand" aria-hidden="true" />}
+              </span>
+            );
+          })}
+        </div>
+      );
+    }
+
+    function MatchTeamRow({ t, fav }) {
+      const team = TEAMS[t.code] || TEAMS.NFL;
+      return (
+        <div className={MATCH_GRID+' py-1.5'}>
+          <div className="flex min-w-0 items-center gap-2">
+            <TeamBadge code={t.code} size={30} />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-sm font-bold leading-tight text-ink">{team.name}</span>
+                {fav && <span className="shrink-0 rounded bg-brand-50 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-brand">Fav</span>}
+              </div>
+              <div className="text-[11px] font-medium tabular-nums text-mute">{t.rec}</div>
+            </div>
+          </div>
+          <div className="flex justify-center"><FormDots form={t.form} /></div>
+          <div className="text-right leading-none">
+            <span className={'text-lg font-extrabold tabular-nums '+(fav?'text-ink':'text-ink-soft')}>{t.price}<span className="align-top text-[11px]">¢</span></span>
+          </div>
+        </div>
+      );
+    }
+
+    /* ---------------------------------------------------------------- cards */
+    function MarketCard({ m, i=0 }) {
+      const t = TEAMS[m.teams[0]];
+      return (
+        <article style={{ animationDelay:(i*45)+'ms' }}
+          className="rise group flex flex-col rounded-2xl border border-line bg-white p-4 shadow-card transition-all duration-200 hover:-translate-y-1 hover:border-[#D2DAE4] hover:shadow-lift">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <TeamBadge code={m.teams[0]} />
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold text-ink leading-tight">{t.name}</div>
+                <div className="text-[11px] font-medium uppercase tracking-wide text-mute">{m.league}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {m.hot && <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand"><Flame className="w-3 h-3"/>Hot</span>}
+              <Tag>{m.cat}</Tag>
+            </div>
+          </div>
+
+          <h3 className="mt-4 min-h-[42px] text-[15px] font-bold leading-snug text-ink">{m.q}</h3>
+
+          <div className="mt-4 flex items-end justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-medium uppercase tracking-wide text-mute">Yes price</div>
+              <div className="flex items-center gap-2">
+                <span className="text-[26px] font-extrabold leading-none tabular-nums text-ink">{m.yes}<span className="text-base align-top">¢</span></span>
+                <Trend pct={m.chg} />
+              </div>
+            </div>
+            <Sparkline data={m.spark} up={m.chg>=0} className="h-9 w-24 shrink-0" />
+          </div>
+
+          <div className="mt-4"><ProbBar yes={m.yes} /></div>
+          <div className="mt-4"><YesNo yes={m.yes} /></div>
+          <div className="mt-4 border-t border-mist pt-4"><MetaRow m={m} /></div>
+        </article>
+      );
+    }
+
+    function FeaturedCard({ m }) {
+      const t = TEAMS[m.teams[0]];
+      return (
+        <article className="rise relative overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+          <div className="absolute inset-x-0 top-0 h-1 bg-brand" />
+          <div className="grid gap-6 p-6 lg:grid-cols-[1.5fr_1fr]">
+            {/* left */}
+            <div className="flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-md bg-brand px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white"><Flame className="w-3.5 h-3.5"/>Trending #1</span>
+                <Tag>{m.cat}</Tag>
+                <span className="text-xs font-medium text-mute">{m.league}</span>
+              </div>
+
+              <div className="mt-4 flex items-center gap-3">
+                <TeamBadge code={m.teams[0]} size={44} />
+                <h2 className="text-xl font-extrabold leading-tight text-ink sm:text-2xl">{m.q}</h2>
+              </div>
+
+              <div className="mt-4 flex items-center gap-2">
+                <span className="text-[34px] font-extrabold leading-none tabular-nums text-ink">{m.yes}<span className="text-lg align-top">¢</span></span>
+                <Trend pct={m.chg} className="!text-sm" />
+                <span className="text-xs text-mute">past 24h</span>
+              </div>
+
+              <div className="mt-3 flex-1">
+                <Sparkline data={m.spark} up={m.chg>=0} className="h-16 w-full" />
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-mist pt-4 text-sm">
+                <div><div className="text-[11px] uppercase tracking-wide text-mute">Volume</div><div className="font-bold tabular-nums text-ink">{money(m.vol)}</div></div>
+                <div><div className="text-[11px] uppercase tracking-wide text-mute">Traders</div><div className="font-bold tabular-nums text-ink">{compact(m.traders)}</div></div>
+                <div><div className="text-[11px] uppercase tracking-wide text-mute">Closes</div><div className="font-bold text-ink">{m.closes}</div></div>
+              </div>
+            </div>
+
+            {/* right — trade panel */}
+            <div className="flex flex-col justify-center rounded-xl bg-mist p-6">
+              <div className="text-sm font-bold text-ink">Buy a position</div>
+              <div className="mt-4"><ProbBar yes={m.yes} /></div>
+              <div className="mt-4"><YesNo yes={m.yes} size="lg" /></div>
+              <p className="mt-4 text-xs leading-relaxed text-mute">Prices reflect implied probability. A <b className="text-ink-soft">Yes</b> share pays $1 if the market resolves yes.</p>
+            </div>
+          </div>
+        </article>
+      );
+    }
+
+    function MatchupCard({ mu, i=0 }) {
+      const { away, home } = mu;
+      const awayFav = away.price >= home.price;
+      const homeFav = !awayFav;
+      const favBtn = 'bg-brand-50 text-brand hover:bg-brand hover:text-white focus-visible:ring-brand/40';
+      const dogBtn = 'bg-mist text-ink hover:bg-ink hover:text-white focus-visible:ring-ink/30';
+      return (
+        <article style={{ animationDelay:(i*45)+'ms' }}
+          className="rise group flex flex-col rounded-2xl border border-line bg-white p-4 shadow-card transition-all duration-200 hover:-translate-y-1 hover:border-[#D2DAE4] hover:shadow-lift">
+          {/* header — network + kickoff */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <Tag>{mu.league}</Tag>
+              <span className="text-xs font-semibold text-mute">{mu.tv}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-mist px-2 py-0.5 text-[11px] font-bold text-ink-soft">
+              <Clock className="h-3 w-3" />{mu.when}
+            </span>
+          </div>
+
+          {/* column labels */}
+          <div className={MATCH_GRID+' mt-4 text-[10px] font-bold uppercase tracking-wide text-mute'}>
+            <span>Matchup</span>
+            <span className="text-center">Last 5</span>
+            <span className="text-right">Win</span>
+          </div>
+
+          {/* teams — away @ home */}
+          <MatchTeamRow t={away} fav={awayFav} />
+          <div className="my-1 flex items-center gap-3">
+            <div className="h-px flex-1 bg-mist" />
+            <span className="text-[10px] font-bold uppercase tracking-wide text-mute">@</span>
+            <div className="h-px flex-1 bg-mist" />
+          </div>
+          <MatchTeamRow t={home} fav={homeFav} />
+
+          {/* implied win probability split */}
+          <div className="mt-4">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="font-medium text-ink-soft">{away.code} <b className="tabular-nums text-ink">{away.price}%</b></span>
+              <span className="font-medium text-ink-soft">{home.code} <b className="tabular-nums text-ink">{home.price}%</b></span>
+            </div>
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-mist"
+                 role="img" aria-label={away.code+' '+away.price+'% implied win probability, '+home.code+' '+home.price+'%'}>
+              <div className="h-full transition-[width] duration-700 ease-out" style={{ width:away.price+'%', background: awayFav?'#FD5000':'#41505C' }} />
+              <div className="h-full flex-1" style={{ background: homeFav?'#FD5000':'#41505C' }} />
+            </div>
+          </div>
+
+          {/* buy a side */}
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button className={'rounded-lg py-2 text-sm font-bold transition-colors duration-150 focus:outline-none focus-visible:ring-2 '+(awayFav?favBtn:dogBtn)}>
+              Buy {away.code} <span className="tabular-nums">{away.price}¢</span>
+            </button>
+            <button className={'rounded-lg py-2 text-sm font-bold transition-colors duration-150 focus:outline-none focus-visible:ring-2 '+(homeFav?favBtn:dogBtn)}>
+              Buy {home.code} <span className="tabular-nums">{home.price}¢</span>
+            </button>
+          </div>
+
+          {/* meta */}
+          <div className="mt-4 flex items-center justify-between border-t border-mist pt-4 text-xs text-mute">
+            <span className="inline-flex items-center gap-1"><Activity className="h-3.5 w-3.5 text-ink-soft" /><b className="font-semibold tabular-nums text-ink-soft">{money(mu.vol)}</b> vol</span>
+            <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" /><span className="tabular-nums">{compact(mu.traders)}</span></span>
+            <span className="inline-flex items-center gap-1"><Bolt className="h-3.5 w-3.5" />Moneyline</span>
+          </div>
+        </article>
+      );
+    }
+
+    /* ---------------------------------------------------------------- states */
+    function SkeletonCard({ i=0 }) {
+      const Bar = ({w,h='h-3'}) => <div className={'relative overflow-hidden rounded bg-mist shimmer '+h+' '+w} />;
+      return (
+        <div style={{ animationDelay:(i*45)+'ms' }} className="rise flex flex-col rounded-2xl border border-line bg-white p-4 shadow-card">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="relative h-7 w-7 overflow-hidden rounded-full bg-mist shimmer" />
+              <div className="space-y-1"><Bar w="w-16" h="h-3"/><Bar w="w-10" h="h-2"/></div>
+            </div>
+            <Bar w="w-14" h="h-5"/>
+          </div>
+          <div className="mt-4 space-y-2"><Bar w="w-full"/><Bar w="w-2/3"/></div>
+          <div className="mt-4 flex items-end justify-between"><Bar w="w-20" h="h-7"/><Bar w="w-24" h="h-9"/></div>
+          <div className="mt-4"><Bar w="w-full" h="h-2"/></div>
+          <div className="mt-4 grid grid-cols-2 gap-2"><Bar w="w-full" h="h-9"/><Bar w="w-full" h="h-9"/></div>
+          <div className="mt-4 border-t border-mist pt-4"><Bar w="w-full" h="h-3"/></div>
+        </div>
+      );
+    }
+
+    function MatchupSkeleton({ i=0 }) {
+      const Bar = ({ w, h='h-3' }) => <div className={'relative overflow-hidden rounded bg-mist shimmer '+h+' '+w} />;
+      const Row = () => (
+        <div className="flex items-center justify-between py-1.5">
+          <div className="flex items-center gap-2">
+            <div className="relative h-[30px] w-[30px] shrink-0 overflow-hidden rounded-full bg-mist shimmer" />
+            <div className="space-y-1"><Bar w="w-16" h="h-3"/><Bar w="w-8" h="h-2"/></div>
+          </div>
+          <Bar w="w-[106px]" h="h-[18px]"/>
+          <Bar w="w-7" h="h-5"/>
+        </div>
+      );
+      return (
+        <div style={{ animationDelay:(i*45)+'ms' }} className="rise flex flex-col rounded-2xl border border-line bg-white p-4 shadow-card">
+          <div className="flex items-center justify-between"><Bar w="w-24" h="h-4"/><Bar w="w-20" h="h-5"/></div>
+          <div className="mt-5"><Row/><div className="my-1 h-px bg-mist"/><Row/></div>
+          <div className="mt-4"><Bar w="w-full" h="h-2"/></div>
+          <div className="mt-4 grid grid-cols-2 gap-2"><Bar w="w-full" h="h-9"/><Bar w="w-full" h="h-9"/></div>
+          <div className="mt-4 border-t border-mist pt-4"><Bar w="w-full" h="h-3"/></div>
+        </div>
+      );
+    }
+
+    function EmptyState({ onReset }) {
+      return (
+        <div className="rise col-span-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-white px-6 py-16 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-mist text-ink-soft"><Inbox className="h-7 w-7"/></div>
+          <h3 className="mt-4 text-lg font-bold text-ink">No markets match your filters</h3>
+          <p className="mt-2 max-w-sm text-sm text-mute">We couldn’t find any prediction markets for this combination. Try a different league, category, or clear your search.</p>
+          <button onClick={onReset} className="mt-6 rounded-lg bg-ink px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/30">Clear filters</button>
+        </div>
+      );
+    }
+
+    function ErrorState({ onRetry }) {
+      return (
+        <div className="rise col-span-full flex flex-col items-center justify-center rounded-2xl border border-line bg-white px-6 py-16 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-50 text-brand"><Alert className="h-7 w-7"/></div>
+          <h3 className="mt-4 text-lg font-bold text-ink">We hit a snag loading markets</h3>
+          <p className="mt-2 max-w-sm text-sm text-mute">Live pricing didn’t respond in time. Your connection is fine — this one’s on us. Give it another try.</p>
+          <button onClick={onRetry} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40">
+            <Refresh className="h-4 w-4"/>Try again
+          </button>
+        </div>
+      );
+    }
+
+    /* ---------------------------------------------------------------- chrome */
+    function Logo() {
+      return (
+        <a href="#" aria-label="Covers" className="flex items-center gap-2 shrink-0">
+          <svg viewBox="0 0 685 159" className="h-7 w-auto" role="img" aria-label="Covers" xmlns="http://www.w3.org/2000/svg">
+            <path d="M197.284 76.3399C197.284 101.301 215.168 118.413 238.842 118.413C263.674 118.413 276.926 102.716 278.47 82.5158L257.498 81.6151C256.212 90.6216 251.322 98.9847 238.713 98.9847C226.748 98.9847 219.8 90.1069 219.8 76.3399C219.8 62.573 226.748 53.6952 238.713 53.6952C251.322 53.6952 256.212 62.0583 257.498 71.0648L278.47 70.2928C276.926 50.0927 263.674 34.2671 238.842 34.2671C215.168 34.2671 197.284 51.3793 197.284 76.3399Z" fill="white"/>
+            <path d="M369.666 76.3399C369.666 51.3793 351.139 34.2671 327.593 34.2671C304.048 34.2671 285.52 51.3793 285.52 76.3399C285.52 101.301 304.048 118.413 327.593 118.413C351.139 118.413 369.666 101.301 369.666 76.3399ZM347.15 76.3399C347.15 90.1069 339.559 99.1133 327.593 99.1133C315.628 99.1133 308.036 90.1069 308.036 76.3399C308.036 62.573 315.628 53.5666 327.593 53.5666C339.559 53.5666 347.15 62.573 347.15 76.3399Z" fill="white"/>
+            <path d="M422.126 116.869L453.262 35.811H431.518L411.447 89.7209H410.932L390.861 35.811H367.959L399.095 116.869H422.126Z" fill="white"/>
+            <path d="M524.003 98.856H481.673V84.8317H513.452V67.0762H481.673V53.8239H522.845V35.811H460.186V116.869H524.003V98.856Z" fill="white"/>
+            <path d="M606.047 116.869C603.345 113.91 602.959 110.307 601.801 98.2127C600.9 88.8203 596.011 84.0597 587.648 82.3871C597.555 81.1005 604.889 73.3807 604.889 61.5437C604.889 45.7181 594.467 35.811 573.495 35.811H532.58V116.869H554.067V89.9782H568.606C575.94 89.9782 579.928 92.0368 580.572 101.301C581.215 109.664 582.244 114.682 583.917 116.869H606.047ZM554.067 73.1234V53.3092H569.635C578.899 53.3092 583.531 56.7831 583.531 63.345C583.531 70.8074 578.899 73.1234 569.635 73.1234H554.067Z" fill="white"/>
+            <path d="M612.759 88.177C612.759 107.734 628.456 118.413 650.457 118.413C669.37 118.413 684.295 109.792 684.295 92.5515C684.295 79.2992 676.576 70.4214 659.592 67.4622L644.281 64.7603C639.263 63.8596 636.175 62.4443 636.175 58.7131C636.175 54.2099 640.293 51.3793 647.498 51.3793C655.861 51.3793 661.908 55.2392 662.551 63.6023L682.623 63.2163C682.237 45.2035 670.142 34.2671 647.755 34.2671C627.555 34.2671 614.689 44.1742 614.689 60.643C614.689 74.796 623.952 82.2584 637.205 84.7031L652.001 87.2763C658.177 88.4343 662.937 89.2063 662.937 93.9668C662.937 98.47 658.048 101.172 650.457 101.172C641.451 101.172 633.602 97.698 632.83 87.5336L612.759 88.177Z" fill="white"/>
+            <path fillRule="evenodd" clipRule="evenodd" d="M0.000244141 79.1733C0.000244141 122.654 35.3687 158.347 79.1736 158.347C122.978 158.347 158.347 122.654 158.347 79.1733C158.347 35.6929 122.978 0 79.1736 0C35.6931 0 0.000244141 35.6929 0.000244141 79.1733ZM145.045 55.8123H148.614C150.886 62.9509 152.508 70.7384 152.184 79.1749C152.184 87.6114 150.886 95.7234 148.29 103.187H145.045C128.401 103.596 114.109 107.389 101.059 110.853C83.0703 115.628 67.4427 119.776 51.2701 113.57C34.3971 107.08 27.2585 93.4521 27.2585 79.4994C27.2585 65.5467 34.7215 51.5941 51.2701 45.4289C67.4427 39.2232 83.0703 43.3711 101.059 48.1457C114.109 51.6095 128.401 55.403 145.045 55.8123ZM39.9121 139.851C39.437 139.851 39.1358 139.677 38.7539 139.456C38.6141 139.376 38.4635 139.289 38.2897 139.202C49.971 147.314 64.2481 151.856 79.4987 151.856C105.133 151.856 127.846 138.553 140.826 118.435C129.457 121.739 119.718 125.944 110.492 129.928C88.9117 139.248 70.1446 147.352 39.9121 139.851ZM79.1786 5.84266C105.461 5.84266 128.175 19.7953 141.154 40.2376C129.604 36.9798 119.706 32.7009 110.299 28.6343C88.7862 19.3347 69.8437 11.1461 39.5919 18.8219C39.1052 18.9841 38.5373 19.1464 37.9695 19.3086C37.4016 19.4709 36.8338 19.6331 36.3471 19.7953C48.3529 11.0344 63.279 5.84266 79.1786 5.84266Z" fill="#FF5100"/>
+          </svg>
+        </a>
+      );
+    }
+
+    function TopNav() {
+      const [open, setOpen] = useState(false);
+      const items = ['Odds','Picks','Predictions','Scores','News','Forum'];
+      return (
+        <header className="sticky top-0 z-30 bg-ink shadow-nav">
+          <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-4 px-4 sm:px-6">
+            <Logo/>
+            <nav className="ml-2 hidden items-center gap-1 md:flex">
+              {items.map(it=>{
+                const active = it==='Predictions';
+                return <a key={it} href="#" className={'relative px-3 py-2 text-sm font-semibold transition-colors '+(active?'text-white':'text-white/60 hover:text-white')}>
+                  {it}{active && <span className="absolute inset-x-3 -bottom-[1px] h-0.5 rounded-full bg-brand"/>}
+                </a>;
+              })}
+            </nav>
+            <div className="ml-auto flex items-center gap-2">
+              <button aria-label="Notifications" className="relative hidden h-9 w-9 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10 hover:text-white sm:flex">
+                <Bell className="h-5 w-5"/><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-brand"/>
+              </button>
+              <button className="hidden rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-dark sm:block">Sign in</button>
+              <button onClick={()=>setOpen(o=>!o)} aria-label={open?'Close menu':'Open menu'} aria-expanded={open} className="flex h-9 w-9 items-center justify-center rounded-lg text-white md:hidden">{open?<X className="h-5 w-5"/>:<Menu className="h-5 w-5"/>}</button>
+            </div>
+          </div>
+          {open && (
+            <div className="border-t border-white/10 px-4 py-4 md:hidden">
+              <nav className="grid gap-1">
+                {items.map(it=> <a key={it} href="#" className={'rounded-lg px-3 py-2 text-sm font-semibold '+(it==='Predictions'?'bg-white/10 text-white':'text-white/70')}>{it}</a>)}
+              </nav>
+              <button className="mt-3 w-full rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">Sign in</button>
+            </div>
+          )}
+        </header>
+      );
+    }
+
+    function StatStrip() {
+      const stats = [
+        { k:'24h volume', v:'$16.4M' },
+        { k:'Active markets', v:'142' },
+        { k:'Traders', v:'31.2k' },
+      ];
+      return (
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
+          {stats.map(s=>(
+            <div key={s.k} className="bg-white px-4 py-4 text-center">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-mute">{s.k}</div>
+              <div className="mt-1 text-xl font-extrabold tabular-nums text-ink">{s.v}</div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    function Pills({ items, value, onChange }) {
+      return (
+        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+          {items.map(it=>{
+            const active = it===value;
+            return (
+              <button key={it} onClick={()=>onChange(it)}
+                className={'shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 '
+                  +(active ? 'bg-ink text-white' : 'bg-white text-ink-soft border border-line hover:border-[#CdD6E0] hover:text-ink')}>
+                {it}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
+    function Select({ value, onChange, options, label }) {
+      return (
+        <div className="relative shrink-0">
+          <select value={value} onChange={e=>onChange(e.target.value)} aria-label={label}
+            className="appearance-none rounded-lg border border-line bg-white py-2 pl-3 pr-9 text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40">
+            {options.map(o=><option key={o} value={o}>{o}</option>)}
+          </select>
+          <Chevron className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mute"/>
+        </div>
+      );
+    }
+
+    /* ---------------------------------------------------------------- state switcher */
+    function StateSwitcher({ value, onChange }) {
+      const opts = [['auto','Live'],['loading','Loading'],['empty','Empty'],['error','Error']];
+      return (
+        <div className="fixed bottom-3 right-3 z-40 flex items-center gap-1 rounded-full border border-line bg-white/95 p-1 pl-3 shadow-lift backdrop-blur">
+          <span className="hidden text-[10px] font-bold uppercase tracking-wider text-mute sm:inline">States</span>
+          {opts.map(([k,label])=>(
+            <button key={k} onClick={()=>onChange(k)}
+              className={'rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors '+(value===k?'bg-brand text-white':'text-ink-soft hover:bg-mist')}>
+              {label}
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    /* ---------------------------------------------------------------- app */
+    function App() {
+      const [demo, setDemo]       = useState('auto');   // auto | loading | empty | error
+      const [loading, setLoading] = useState(true);
+      const [error, setError]     = useState(false);
+      const [league, setLeague]   = useState('NFL');
+      const [cat, setCat]         = useState('All');
+      const [sort, setSort]       = useState('Trending');
+      const [q, setQ]             = useState('');
+
+      useEffect(()=>{ const t=setTimeout(()=>setLoading(false), 1100); return ()=>clearTimeout(t); }, []);
+
+      const filtered = useMemo(()=>{
+        let list = MARKETS.filter(m =>
+          (league==='All sports' || m.league===league) &&
+          (cat==='All' || m.cat===cat) &&
+          (q.trim()==='' || (m.q+' '+TEAMS[m.teams[0]].name).toLowerCase().includes(q.trim().toLowerCase()))
+        );
+        const by = {
+          'Trending':    (a,b)=> b.chg-a.chg,
+          'Top volume':  (a,b)=> b.vol-a.vol,
+          'Closing soon':(a,b)=> a.closeIn-b.closeIn,
+          'Newest':      (a,b)=> a.age-b.age,
+        }[sort];
+        return [...list].sort(by);
+      }, [league, cat, sort, q]);
+
+      const isFiltering = league!=='NFL' || cat!=='All' || q.trim()!=='';
+      const showLoading = demo==='loading' || (demo==='auto' && loading);
+      const showError   = demo==='error'   || (demo==='auto' && error);
+      const showEmpty   = demo==='empty'   || (demo==='auto' && !showLoading && !showError && filtered.length===0);
+      const showFeature = !showLoading && !showError && !showEmpty && !isFiltering && sort==='Trending';
+      const showMatchups = !showError && (league==='NFL' || league==='All sports');
+      const grid = showFeature ? filtered.slice(1) : filtered;
+      const shownCount = showEmpty ? 0 : filtered.length;
+
+      const retry = ()=>{ setDemo('auto'); setError(false); setLoading(true); setTimeout(()=>setLoading(false), 1100); };
+      const reset = ()=>{ setDemo('auto'); setLeague('NFL'); setCat('All'); setQ(''); };
+
+      return (
+        <div className="min-h-screen">
+          <TopNav/>
+
+          {/* page header */}
+          <section className="border-b border-line bg-white">
+            <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                <div className="max-w-2xl">
+                  <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">NFL Trending Prediction Markets</h1>
+                  <p className="mt-2 text-sm leading-relaxed text-mute sm:text-base">Trade real-time odds on Super Bowl futures, division races, MVP and player props. Prices move with the crowd — back your read before the line settles.</p>
+                </div>
+                <div className="w-full lg:max-w-md"><StatStrip/></div>
+              </div>
+            </div>
+          </section>
+
+          {/* toolbar */}
+          <div className="z-20 border-b border-line bg-mist/85 backdrop-blur lg:sticky lg:top-16">
+            <div className="mx-auto max-w-[1280px] px-4 py-4 sm:px-6">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Select value={league} onChange={(v)=>{ setDemo('auto'); setLeague(v); }} options={LEAGUES} label="Sport" />
+                  <div className="h-6 w-px shrink-0 bg-line"/>
+                  <div className="min-w-0 flex-1"><Pills items={CATS} value={cat} onChange={(v)=>{ setDemo('auto'); setCat(v); }} /></div>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex items-center rounded-lg border border-line bg-white px-3">
+                    <Search className="h-4 w-4 text-mute"/>
+                    <input value={q} onChange={e=>{ setDemo('auto'); setQ(e.target.value); }} placeholder="Search markets" className="w-full bg-transparent px-2 py-2 text-sm text-ink placeholder:text-mute focus:outline-none sm:w-56"/>
+                    {q && <button onClick={()=>setQ('')} aria-label="Clear search" className="text-mute hover:text-ink"><X className="h-4 w-4"/></button>}
+                  </div>
+                  <Select value={sort} onChange={setSort} options={SORTS} label="Sort markets" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* upcoming matchups */}
+          {showMatchups && (
+            <section className="mx-auto max-w-[1280px] px-4 pt-8 sm:px-6">
+              <div className="mb-4 flex items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-extrabold tracking-tight text-ink sm:text-xl">Upcoming matchups</h2>
+                  <p className="mt-1 text-sm text-mute">Week 2 · Moneyline win prices on this week’s NFL games</p>
+                </div>
+                <a href="#" className="shrink-0 text-sm font-bold text-brand transition-colors hover:text-brand-dark">View all →</a>
+              </div>
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {showLoading
+                  ? Array.from({length:3}).map((_,i)=><MatchupSkeleton key={i} i={i}/>)
+                  : MATCHUPS.map((mu,i)=><MatchupCard key={mu.id} mu={mu} i={i}/>)}
+              </div>
+            </section>
+          )}
+
+          {/* content */}
+          <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {!showLoading && !showError && (
+                  <span className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand">
+                    <span className="livedot h-1.5 w-1.5 rounded-full bg-brand"/> Live markets
+                  </span>
+                )}
+                <p className="text-sm text-mute">
+                  {showLoading ? 'Loading markets…' : showError ? 'Could not load markets' : <><b className="text-ink tabular-nums">{shownCount}</b> {shownCount===1?'market':'markets'}{isFiltering?' · filtered':''}</>}
+                </p>
+              </div>
+              {!showLoading && !showError && <span className="hidden text-xs text-mute sm:inline">Updated just now</span>}
+            </div>
+
+            {showFeature && <div className="mb-6"><FeaturedCard m={filtered[0]} /></div>}
+
+            {showError ? (
+              <ErrorState onRetry={retry} />
+            ) : showEmpty ? (
+              <div className="grid"><EmptyState onReset={reset} /></div>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {showLoading
+                  ? Array.from({length:6}).map((_,i)=><SkeletonCard key={i} i={i}/>)
+                  : grid.map((m,i)=><MarketCard key={m.id} m={m} i={i}/>)}
+              </div>
+            )}
+          </main>
+
+          <footer className="mx-auto max-w-[1280px] px-4 pb-24 pt-10 sm:px-6">
+            <div className="border-t border-line pt-6 text-xs text-mute">
+              <p><b className="font-semibold text-ink-soft">Covers Predictions</b> — prototype. Sample markets for demonstration only; not betting advice. Must be 21+ where legal.</p>
+            </div>
+          </footer>
+
+          <StateSwitcher value={demo} onChange={setDemo} />
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+  </script>
+</body>
+</html>
