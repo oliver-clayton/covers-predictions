@@ -88,6 +88,7 @@
     const X        = I(<><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>);
     const Bolt     = I(<path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/>);
     const Clock    = I(<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>);
+    const Football = I(<><ellipse cx="12" cy="12" rx="10.5" ry="6" transform="rotate(-45 12 12)"/><path d="M6 18 18 6"/><path d="M8.8 12.8 11.2 15.2M10.8 10.8 13.2 13.2M12.8 8.8 15.2 11.2"/></>);
 
     /* ---------------------------------------------------------------- data */
     const TEAMS = {
@@ -155,6 +156,19 @@
         home:{ code:'CHI', rec:'1-1', price:49, form:['L','W','L','W','W'] } },
     ];
 
+    // Latest news — prediction-market editorial. `img` is the hero photo (relative path);
+    // `codes` drive the gradient fallback shown when no/missing image (1 team or a matchup).
+    const NEWS = [
+      { id:'n1', cat:'Futures',      ago:'34 mins ago', codes:['KC'],        img:'img/chiefs-mahomes-trophy.jpg',   title:'Best Super Bowl LXI Futures to Back Today — Chiefs Lead the Board at 19¢' },
+      { id:'n2', cat:'Predictions',  ago:'2 hrs ago',   codes:['KC','BUF'],  img:'img/chiefs-mahomes-pass.jpg',     title:'Chiefs vs Bills Predictions, Picks & Market Odds — Sunday, Week 2' },
+      { id:'n3', cat:'Futures',      ago:'4 hrs ago',   codes:['PHI'],       img:'img/eagles-hurts-trophy.jpg',     title:'Eagles Super Bowl LXI Odds Surge to a Season High After Week 2' },
+      { id:'n4', cat:'Playoffs',     ago:'7 hrs ago',   codes:['NFL'],       img:'img/chiefs-mahomes-scramble.jpg', title:'Printable NFL Playoff Bracket: Download Our FREE 2026 Bracket Today' },
+      { id:'n5', cat:'Predictions',  ago:'7 hrs ago',   codes:['DAL','PHI'], img:'img/eagles-hurts-run.jpg',        title:'Cowboys vs Eagles Predictions, Picks & Odds — Sunday Night Football' },
+      { id:'n6', cat:'Division',     ago:'8 hrs ago',   codes:['MIN'],       img:'img/vikings-jefferson.jpg',       title:'Vikings NFC North Odds Climb as Justin Jefferson Catches Fire' },
+      { id:'n7', cat:'Player Props', ago:'10 hrs ago',  codes:['CIN'],       img:'img/bengals-burrow.jpg',          title:'Joe Burrow Passing Props & Bengals Futures Draw Heavy Action' },
+      { id:'n8', cat:'Market Movers',ago:'12 hrs ago',  codes:['NFL'],       img:'img/chiefs-celebration.jpg',      title:'Where the Smart Money Moved This Week — Week 2 NFL Market Movers' },
+    ];
+
     const LEAGUES = ['All sports','NFL','NBA','MLB','NHL','NCAAF','Soccer'];
     const CATS = ['All','Futures','Awards','Division','Player Props','Playoffs'];
     const SORTS = ['Trending','Top volume','Closing soon','Newest'];
@@ -164,6 +178,13 @@
     /* ---------------------------------------------------------------- format */
     const money = (n) => n >= 1e6 ? '$'+(n/1e6).toFixed(1)+'M' : n >= 1e3 ? '$'+Math.round(n/1e3)+'K' : '$'+n;
     const compact = (n) => n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,'')+'k' : ''+n;
+    // shift a hex color toward white (pct>0) or black (pct<0) — used for thumbnail gradients
+    const shade = (hex, pct) => {
+      const n = parseInt(hex.slice(1), 16);
+      const r = (n>>16)&255, g = (n>>8)&255, b = n&255;
+      const t = pct < 0 ? 0 : 255, p = Math.abs(pct)/100, mix = (c)=>Math.round((t-c)*p+c);
+      return '#'+((1<<24)+(mix(r)<<16)+(mix(g)<<8)+mix(b)).toString(16).slice(1);
+    };
 
     /* ---------------------------------------------------------------- atoms */
     function TeamBadge({ code, size=28, ring=false }) {
@@ -452,6 +473,51 @@
       );
     }
 
+    // news thumbnail — real photo when available, otherwise a branded team-color gradient.
+    // a missing/broken image removes itself on error so the gradient fallback shows through.
+    function NewsThumb({ codes=['NFL'], img }) {
+      const a = TEAMS[codes[0]] || TEAMS.NFL;
+      const b = codes[1] ? (TEAMS[codes[1]] || TEAMS.NFL) : null;
+      const bg = b
+        ? `linear-gradient(110deg, ${a.color} 0%, ${a.color} 44%, ${b.color} 56%, ${b.color} 100%)`
+        : `linear-gradient(150deg, ${shade(a.color,16)} 0%, ${a.color} 48%, ${shade(a.color,-24)} 100%)`;
+      return (
+        <div className="relative aspect-[3/2] w-full overflow-hidden" style={{ background:bg }}>
+          {/* branded fallback layer */}
+          <div className="absolute inset-0" style={{ background:'radial-gradient(120% 80% at 8% 0%, rgba(255,255,255,.22), transparent 55%)' }} aria-hidden="true" />
+          <Football className="absolute -bottom-3 -right-2 h-16 w-16 -rotate-[18deg] text-white/[0.18]" aria-hidden="true" />
+          <div className="absolute bottom-1.5 left-2 flex items-center gap-1 [text-shadow:0_1px_2px_rgba(0,0,0,.35)]" aria-hidden="true">
+            <span className="text-[11px] font-extrabold leading-none tracking-tight text-white">{a.abbr}</span>
+            {b && <><span className="text-[10px] font-bold leading-none text-white/70">@</span><span className="text-[11px] font-extrabold leading-none tracking-tight text-white">{b.abbr}</span></>}
+          </div>
+          {/* real photo — sits on top, removes itself if the file is missing */}
+          {img && (
+            <img src={img} alt="" loading="lazy" onError={(e)=>{ e.currentTarget.remove(); }}
+                 className="absolute inset-0 h-full w-full object-cover" />
+          )}
+        </div>
+      );
+    }
+
+    function NewsItem({ a, i=0 }) {
+      return (
+        <article style={{ animationDelay:(i*40)+'ms' }} className="rise group flex gap-4 border-b border-line py-5">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h3 className="text-[15px] font-bold leading-snug text-ink sm:text-base">
+              <a href="#" className="line-clamp-3 transition-colors group-hover:text-brand focus:outline-none focus-visible:text-brand">{a.title}</a>
+            </h3>
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand">{a.cat}</span>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-mute"><Clock className="h-3.5 w-3.5"/>{a.ago}</span>
+            </div>
+          </div>
+          <a href="#" aria-label={a.title} className="relative block w-28 shrink-0 self-start overflow-hidden rounded-lg ring-1 ring-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:w-32">
+            <div className="transition-transform duration-300 ease-out group-hover:scale-[1.06]"><NewsThumb codes={a.codes} img={a.img}/></div>
+          </a>
+        </article>
+      );
+    }
+
     /* ---------------------------------------------------------------- states */
     function SkeletonCard({ i=0 }) {
       const Bar = ({w,h='h-3'}) => <div className={'relative overflow-hidden rounded bg-mist shimmer '+h+' '+w} />;
@@ -492,6 +558,19 @@
           <div className="mt-4"><Bar w="w-full" h="h-2"/></div>
           <div className="mt-4 grid grid-cols-2 gap-2"><Bar w="w-full" h="h-9"/><Bar w="w-full" h="h-9"/></div>
           <div className="mt-4 border-t border-mist pt-4"><Bar w="w-full" h="h-3"/></div>
+        </div>
+      );
+    }
+
+    function NewsItemSkeleton({ i=0 }) {
+      const Bar = ({ w, h='h-3' }) => <div className={'relative overflow-hidden rounded bg-mist shimmer '+h+' '+w}/>;
+      return (
+        <div style={{ animationDelay:(i*40)+'ms' }} className="rise flex gap-4 border-b border-line py-5">
+          <div className="flex flex-1 flex-col">
+            <div className="space-y-2"><Bar w="w-full"/><Bar w="w-4/5"/></div>
+            <div className="mt-3 flex items-center gap-2"><Bar w="w-16" h="h-5"/><Bar w="w-20" h="h-3"/></div>
+          </div>
+          <div className="relative aspect-[3/2] w-28 shrink-0 self-start overflow-hidden rounded-lg bg-mist shimmer sm:w-32"/>
         </div>
       );
     }
@@ -668,6 +747,7 @@
       const showEmpty   = demo==='empty'   || (demo==='auto' && !showLoading && !showError && filtered.length===0);
       const showFeature = !showLoading && !showError && !showEmpty && !isFiltering && sort==='Trending';
       const showMatchups = !showError && (league==='NFL' || league==='All sports');
+      const showNews = league==='NFL' || league==='All sports';
       const grid = showFeature ? filtered.slice(1) : filtered;
       const shownCount = showEmpty ? 0 : filtered.length;
 
@@ -760,6 +840,24 @@
               </div>
             )}
           </main>
+
+          {/* latest news */}
+          {showNews && (
+            <section className="mx-auto max-w-[1280px] px-4 pb-2 pt-6 sm:px-6">
+              <div className="mb-1 flex items-end justify-between gap-3 border-b border-line pb-4">
+                <div>
+                  <h2 className="text-lg font-extrabold tracking-tight text-ink sm:text-xl">NFL Latest News</h2>
+                  <p className="mt-1 text-sm text-mute">Analysis, picks and market reads from the Covers desk</p>
+                </div>
+                <a href="#" className="shrink-0 text-sm font-bold text-brand transition-colors hover:text-brand-dark">View all news →</a>
+              </div>
+              <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
+                {showLoading
+                  ? Array.from({length:6}).map((_,i)=><NewsItemSkeleton key={i} i={i}/>)
+                  : NEWS.map((a,i)=><NewsItem key={a.id} a={a} i={i}/>)}
+              </div>
+            </section>
+          )}
 
           <footer className="mx-auto max-w-[1280px] px-4 pb-24 pt-10 sm:px-6">
             <div className="border-t border-line pt-6 text-xs text-mute">
